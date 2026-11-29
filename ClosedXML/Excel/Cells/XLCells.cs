@@ -34,8 +34,11 @@ internal class XLCells : IXLCells, IEnumerable<XLCell>
         foreach (var worksheetGroup in groupedAddresses)
         {
             var ws = worksheetGroup.Key!;
-            var sheetPoints = worksheetGroup.SelectMany(addr => GetAllCellsInRange(addr))
-                .Distinct();
+            var addresses = worksheetGroup.ToList();
+            // A single range cannot contain duplicate points, so Distinct() is only needed when merging multiple ranges.
+            var sheetPoints = addresses.Count == 1
+                ? GetAllCellsInRange(addresses[0])
+                : addresses.SelectMany(addr => GetAllCellsInRange(addr)).Distinct();
             foreach (var sheetPoint in sheetPoints)
             {
                 var c = ws.Cell(sheetPoint.Row, sheetPoint.Column);

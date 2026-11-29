@@ -232,6 +232,7 @@ namespace ClosedXML.Excel
 
         private void Initialize(ValueSlice valueSlice, int column, Area area)
         {
+            AllocateCapacity(Math.Max(0, area.BottomRow - area.TopRow));
             var uniqueItems = new HashSet<XLCellValue>(XLCellValueComparer.OrdinalIgnoreCase);
             for (var row = area.TopRow + 1; row <= area.BottomRow; ++row)
             {

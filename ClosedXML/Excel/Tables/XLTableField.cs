@@ -191,11 +191,7 @@ namespace ClosedXML.Excel
             if (this.table.ShowTotalsRow)
                 dataTypes = dataTypes.SkipLast();
 
-            var distinctDataTypes = dataTypes
-                .GroupBy(dt => dt)
-                .Select(g => new { Key = g.Key, Count = g.Count() });
-
-            return distinctDataTypes.Count() == 1;
+            return AllEqual(dataTypes, EqualityComparer<XLDataType>.Default);
         }
 
         public Boolean IsConsistentFormula()
@@ -208,11 +204,7 @@ namespace ClosedXML.Excel
             if (this.table.ShowTotalsRow)
                 formulas = formulas.SkipLast();
 
-            var distinctFormulas = formulas
-                .GroupBy(f => f)
-                .Select(g => new { Key = g.Key, Count = g.Count() });
-
-            return distinctFormulas.Count() == 1;
+            return AllEqual(formulas, StringComparer.Ordinal);
         }
 
         public bool IsConsistentStyle()
@@ -226,10 +218,24 @@ namespace ClosedXML.Excel
             if (this.table.ShowTotalsRow)
                 styles = styles.SkipLast();
 
-            var distinctStyles = styles
-                .Distinct();
+            return AllEqual(styles);
+        }
 
-            return distinctStyles.Count() == 1;
+        private static bool AllEqual<T>(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
+        {
+            comparer ??= EqualityComparer<T>.Default;
+            using var enumerator = items.GetEnumerator();
+            if (!enumerator.MoveNext())
+                return false;
+
+            var first = enumerator.Current;
+            while (enumerator.MoveNext())
+            {
+                if (!comparer.Equals(first, enumerator.Current))
+                    return false;
+            }
+
+            return true;
         }
 
         private static IEnumerable<String> QuotedTableFieldCharacters = new[] { "'", "#" };

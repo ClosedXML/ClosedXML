@@ -1285,6 +1285,47 @@ namespace ClosedXML.Tests.Excel
             Assert.AreEqual(table1.Theme, table2.Theme);
         }
 
+        [Test]
+        public void TableFieldConsistencyChecksAndSaveWithPivot()
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.AddWorksheet("Data");
+            ws.Cell("A1").Value = "Group";
+            ws.Cell("B1").Value = "Val";
+            ws.Cell("C1").Value = "Formula";
+            ws.Cell("A2").Value = "G1";
+            ws.Cell("B2").Value = 10;
+            ws.Cell("C2").FormulaA1 = "B2*2";
+            ws.Cell("A3").Value = "G2";
+            ws.Cell("B3").Value = 20;
+            ws.Cell("C3").FormulaA1 = "B3*2";
+
+            var table = ws.Range("A1:C3").CreateTable("Data");
+            Assert.IsTrue(table.Field("Val").IsConsistentDataType());
+            Assert.IsTrue(table.Field("Formula").IsConsistentFormula());
+            Assert.IsTrue(table.Field("Val").IsConsistentStyle());
+
+            ws.Cell("B3").Value = "text";
+            ws.Cell("C3").FormulaA1 = "B3";
+            ws.Cell("B3").Style.Font.Bold = true;
+            Assert.IsFalse(table.Field("Val").IsConsistentDataType());
+            Assert.IsFalse(table.Field("Formula").IsConsistentFormula());
+            Assert.IsFalse(table.Field("Val").IsConsistentStyle());
+
+            // Multi-range union still deduplicates overlapping cells
+            var combined = wb.Worksheets.First().Ranges("A1:B2,B2:C3").Cells().ToList();
+            Assert.AreEqual(7, combined.Count);
+
+            var pivotSheet = wb.AddWorksheet("Pivot");
+            var pivot = pivotSheet.PivotTables.Add("Pivot", pivotSheet.Cell("A1"), table);
+            pivot.RowLabels.Add("Group");
+            pivot.Values.Add("Val");
+
+            using var ms = new MemoryStream();
+            wb.SaveAs(ms);
+            Assert.Greater(ms.Length, 0);
+        }
+
         //TODO: Delete table (not underlying range)
     }
 }
