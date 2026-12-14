@@ -1313,20 +1313,29 @@ namespace ClosedXML.Excel.IO
 
             #region Drawings
 
+            var deletedPictureRelIds = new HashSet<String>();
             if (worksheetPart.DrawingsPart != null)
             {
                 var xlPictures = xlWorksheet.Pictures as Drawings.XLPictures;
                 foreach (var removedPicture in xlPictures.Deleted)
                 {
-                    worksheetPart.DrawingsPart.DeletePart(removedPicture);
+                    if (!((IEnumerable<Drawings.XLPicture>)xlPictures).Any(p => p.RelId == removedPicture))
+                    {
+                        worksheetPart.DrawingsPart.DeletePart(removedPicture);
+                    }
                 }
+                deletedPictureRelIds.UnionWith(xlPictures.Deleted);
                 xlPictures.Deleted.Clear();
             }
 
+            var assignedAnchors = new HashSet<OpenXmlElement>();
             foreach (var pic in xlWorksheet.Pictures)
             {
-                AddPictureAnchor(worksheetPart, pic, context);
+                AddPictureAnchor(worksheetPart, pic, context, assignedAnchors);
             }
+
+            if (deletedPictureRelIds.Count > 0)
+                RemoveUnassignedPictureAnchors(worksheetPart.DrawingsPart, deletedPictureRelIds, assignedAnchors);
 
             if (xlWorksheet.Pictures.Count > 0)
                 RebaseNonVisualDrawingPropertiesIds(worksheetPart);
@@ -1714,7 +1723,21 @@ namespace ClosedXML.Excel.IO
             return Convert.ToInt64(914400L * pixels / resolution);
         }
 
-        private static void AddPictureAnchor(WorksheetPart worksheetPart, Drawings.IXLPicture picture, SaveContext context)
+        /// <summary>
+        /// Removes anchors of deleted pictures. An anchor that was reused for a remaining picture is kept.
+        /// </summary>
+        private static void RemoveUnassignedPictureAnchors(DrawingsPart drawingsPart, HashSet<String> deletedRelIds, HashSet<OpenXmlElement> assignedAnchors)
+        {
+            var obsoleteAnchors = drawingsPart.WorksheetDrawing.ChildElements
+                .Where(anchor => !assignedAnchors.Contains(anchor) &&
+                    XLWorkbook.GetImageRelIdFromAnchor(anchor) is { } relId && deletedRelIds.Contains(relId))
+                .ToList();
+
+            foreach (var anchor in obsoleteAnchors)
+                anchor.Remove();
+        }
+
+        private static void AddPictureAnchor(WorksheetPart worksheetPart, Drawings.IXLPicture picture, SaveContext context, HashSet<OpenXmlElement> assignedAnchors)
         {
             var pic = picture as Drawings.XLPicture;
             var drawingsPart = worksheetPart.DrawingsPart ??
@@ -1753,7 +1776,9 @@ namespace ClosedXML.Excel.IO
             /////////
 
             // Clear current anchors
-            var existingAnchor = GetAnchorFromImageId(drawingsPart, pic.RelId);
+            var existingAnchor = worksheetDrawing.ChildElements
+                .FirstOrDefault(wsdr => !assignedAnchors.Contains(wsdr) &&
+                    wsdr.Descendants<Xdr.BlipFill>().Any(x => x?.Blip?.Embed?.Value.Equals(pic.RelId) ?? false));
 
             var wb = pic.Worksheet.Workbook;
             var extentsCx = ConvertToEnglishMetricUnits(pic.Width, wb.DpiX);
@@ -1902,6 +1927,7 @@ namespace ClosedXML.Excel.IO
                 {
                     worksheetDrawing.Append(pictureAnchor);
                 }
+                assignedAnchors.Add(pictureAnchor);
             }
         }
 
