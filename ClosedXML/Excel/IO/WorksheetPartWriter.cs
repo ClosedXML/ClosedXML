@@ -1313,6 +1313,7 @@ namespace ClosedXML.Excel.IO
 
             #region Drawings
 
+            var deletedPictureRelIds = new HashSet<String>();
             if (worksheetPart.DrawingsPart != null)
             {
                 var xlPictures = xlWorksheet.Pictures as Drawings.XLPictures;
@@ -1323,6 +1324,7 @@ namespace ClosedXML.Excel.IO
                         worksheetPart.DrawingsPart.DeletePart(removedPicture);
                     }
                 }
+                deletedPictureRelIds.UnionWith(xlPictures.Deleted);
                 xlPictures.Deleted.Clear();
             }
 
@@ -1331,6 +1333,9 @@ namespace ClosedXML.Excel.IO
             {
                 AddPictureAnchor(worksheetPart, pic, context, assignedAnchors);
             }
+
+            if (deletedPictureRelIds.Count > 0)
+                RemoveUnassignedPictureAnchors(worksheetPart.DrawingsPart, deletedPictureRelIds, assignedAnchors);
 
             if (xlWorksheet.Pictures.Count > 0)
                 RebaseNonVisualDrawingPropertiesIds(worksheetPart);
@@ -1716,6 +1721,20 @@ namespace ClosedXML.Excel.IO
         private static Int64 ConvertToEnglishMetricUnits(Int32 pixels, Double resolution)
         {
             return Convert.ToInt64(914400L * pixels / resolution);
+        }
+
+        /// <summary>
+        /// Removes anchors of deleted pictures. An anchor that was reused for a remaining picture is kept.
+        /// </summary>
+        private static void RemoveUnassignedPictureAnchors(DrawingsPart drawingsPart, HashSet<String> deletedRelIds, HashSet<OpenXmlElement> assignedAnchors)
+        {
+            var obsoleteAnchors = drawingsPart.WorksheetDrawing.ChildElements
+                .Where(anchor => !assignedAnchors.Contains(anchor) &&
+                    XLWorkbook.GetImageRelIdFromAnchor(anchor) is { } relId && deletedRelIds.Contains(relId))
+                .ToList();
+
+            foreach (var anchor in obsoleteAnchors)
+                anchor.Remove();
         }
 
         private static void AddPictureAnchor(WorksheetPart worksheetPart, Drawings.IXLPicture picture, SaveContext context, HashSet<OpenXmlElement> assignedAnchors)
