@@ -73,9 +73,7 @@ internal class XLCells : IXLCells, IEnumerable<XLCell>
         {
             var ws = worksheetGroup.Key!;
 
-            var usedCellsCandidates = GetUsedCellsCandidates(ws);
-
-            var cells = worksheetGroup.SelectMany(addr => GetUsedCellsInRange(addr, ws, usedCellsCandidates))
+            var cells = worksheetGroup.SelectMany(addr => GetUsedCellsInRange(addr, ws))
                 .OrderBy(cell => cell.Address.RowNumber)
                 .ThenBy(cell => cell.Address.ColumnNumber);
 
@@ -90,7 +88,7 @@ internal class XLCells : IXLCells, IEnumerable<XLCell>
         }
     }
 
-    private IEnumerable<XLCell> GetUsedCellsInRange(XLRangeAddress rangeAddress, XLWorksheet worksheet, IEnumerable<Point> usedCellsCandidates)
+    private IEnumerable<XLCell> GetUsedCellsInRange(XLRangeAddress rangeAddress, XLWorksheet worksheet)
     {
         if (!rangeAddress.IsValid)
             yield break;
@@ -109,7 +107,7 @@ internal class XLCells : IXLCells, IEnumerable<XLCell>
                 yield return cell;
         }
 
-        foreach (var sheetPoint in usedCellsCandidates)
+        foreach (var sheetPoint in GetUsedCellsCandidates(worksheet, normalizedAddress))
         {
             if (sheetPoint.Row.Between(minRow, maxRow) &&
                 sheetPoint.Column.Between(minColumn, maxColumn))
@@ -122,7 +120,7 @@ internal class XLCells : IXLCells, IEnumerable<XLCell>
         }
     }
 
-    private IEnumerable<Point> GetUsedCellsCandidates(XLWorksheet worksheet)
+    private IEnumerable<Point> GetUsedCellsCandidates(XLWorksheet worksheet, XLRangeAddress limit)
     {
         var candidates = Enumerable.Empty<Point>();
 
@@ -133,21 +131,43 @@ internal class XLCells : IXLCells, IEnumerable<XLCell>
 
         if (_options.HasFlag(XLCellsUsedOptions.MergedRanges))
             candidates = candidates.Union(
-                worksheet.Internals.MergedRanges.SelectMany<XLRange, Point>(r => GetAllCellsInRange(r.RangeAddress)));
+                worksheet.Internals.MergedRanges.SelectMany<XLRange, Point>(r => GetCellsInRange(r.RangeAddress, limit)));
 
         if (_options.HasFlag(XLCellsUsedOptions.ConditionalFormats))
             candidates = candidates.Union(
-                worksheet.ConditionalFormats.SelectMany<XLConditionalFormat, Point>(cf => cf.Ranges.SelectMany(r => GetAllCellsInRange(r.RangeAddress))));
+                worksheet.ConditionalFormats.SelectMany<XLConditionalFormat, Point>(cf => cf.Ranges.SelectMany(r => GetCellsInRange(r.RangeAddress, limit))));
 
         if (_options.HasFlag(XLCellsUsedOptions.DataValidation))
             candidates = candidates.Union(
-                worksheet.DataValidations.SelectMany<XLDataValidation, Point>(dv => dv.Ranges.SelectMany(r => GetAllCellsInRange(r.RangeAddress))));
+                worksheet.DataValidations.SelectMany<XLDataValidation, Point>(dv => dv.Ranges.SelectMany(r => GetCellsInRange(r.RangeAddress, limit))));
 
         if (_options.HasFlag(XLCellsUsedOptions.Sparklines))
             candidates = candidates.Union(
                 worksheet.SparklineGroups.SelectMany(sg => sg).Select(sl => Point.FromAddress(sl.Location.Address)));
 
         return candidates.Distinct();
+    }
+
+    private IEnumerable<Point> GetCellsInRange(IXLRangeAddress rangeAddress, XLRangeAddress limit)
+    {
+        if (!rangeAddress.IsValid)
+            yield break;
+
+        var normalizedAddress = ((XLRangeAddress)rangeAddress).Normalize();
+        var minRow = Math.Max(normalizedAddress.FirstAddress.RowNumber, limit.FirstAddress.RowNumber);
+        var maxRow = Math.Min(normalizedAddress.LastAddress.RowNumber, limit.LastAddress.RowNumber);
+        var minColumn = Math.Max(normalizedAddress.FirstAddress.ColumnNumber, limit.FirstAddress.ColumnNumber);
+        var maxColumn = Math.Min(normalizedAddress.LastAddress.ColumnNumber, limit.LastAddress.ColumnNumber);
+        if (minRow > maxRow || minColumn > maxColumn)
+            yield break;
+
+        for (var row = minRow; row <= maxRow; row++)
+        {
+            for (var column = minColumn; column <= maxColumn; column++)
+            {
+                yield return new Point(row, column);
+            }
+        }
     }
 
     public IEnumerator<XLCell> GetEnumerator()
