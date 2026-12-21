@@ -292,6 +292,28 @@ namespace ClosedXML.Tests.Excel.Ranges
             }
         }
 
+        [Test(Description = "See 2291")]
+        public void UsedCellsCandidatesAreLimitedToRequestedRange()
+        {
+            using (var wb = new XLWorkbook())
+            {
+                var ws = wb.Worksheets.Add("Sheet1");
+                ws.Cell("A1").Value = "A1";
+                ws.Cell("C1").Value = "C1";
+                ws.Range("B1:B1048576").CreateDataValidation().WholeNumber.GreaterThan(0);
+
+                System.GC.Collect();
+                System.GC.WaitForPendingFinalizers();
+                System.GC.Collect();
+                var memoryBefore = System.GC.GetTotalMemory(true);
+                var rowCells = ws.Row(1).Cells().ToList();
+                var memoryAfter = System.GC.GetTotalMemory(false);
+
+                CollectionAssert.AreEquivalent(new[] { "A1", "B1", "C1" }, rowCells.Select(c => c.Address.ToString()).ToArray());
+                Assert.That(memoryAfter - memoryBefore, Is.LessThan(20 * 1024 * 1024), "Used cells candidate enumeration allocated too much memory.");
+            }
+        }
+
         [Test]
         public void MergeMakesCellNotEmpty()
         {
