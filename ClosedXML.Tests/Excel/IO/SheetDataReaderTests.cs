@@ -280,6 +280,9 @@ internal class SheetDataReaderTests
     [TestCase("2006-02-03T09:30", "2006-02-03T09:30:00")]
     [TestCase("2006-02-03", "2006-02-03T00:00:00")]
     [TestCase(" 2006-02-03 ", "2006-02-03T00:00:00")]
+    [TestCase("2006-02-03T09:30:00", "2006-02-03T09:30:00")]
+    [TestCase("2006-02-03T09:30:00.000Z", "2006-02-03T09:30:00")]
+    [TestCase("2006-02-03T09:30:00.123Z", "2006-02-03T09:30:00.123")]
     public void Reads_iso_date(string xmlValue, string expectedIso)
     {
         AssertSheetData(

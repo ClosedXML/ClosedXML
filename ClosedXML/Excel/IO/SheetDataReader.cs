@@ -18,8 +18,11 @@ internal partial class SheetDataReader
 {
     private static readonly string[] DateCellFormats =
     {
-        "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff", // Format accepted by OpenXML SDK
-        "yyyy-MM-ddTHH:mm", "yyyy-MM-dd" // Formats accepted by Excel.
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+        // Excel accepts a trailing Z without converting the time.
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
+        "yyyy-MM-dd'T'HH:mm",
+        "yyyy-MM-dd"
     };
 
     private readonly string _ns = OpenXmlConst.Main2006SsNs;
