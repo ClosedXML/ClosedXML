@@ -320,10 +320,10 @@ namespace ClosedXML.Excel.CalcEngine
 
             var start = checked((int)Math.Truncate(startPos)) - 1;
             var length = checked((int)Math.Truncate(numChars));
-            if (start >= text.Length - 1)
+            if (start >= text.Length)
                 return string.Empty;
 
-            if (start + length >= text.Length)
+            if (length >= text.Length - start)
                 return text[start..];
 
             return text.Substring(start, length);
