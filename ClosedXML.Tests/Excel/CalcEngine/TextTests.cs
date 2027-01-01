@@ -580,7 +580,11 @@ namespace ClosedXML.Tests.Excel.CalcEngine
         [TestCase("", 1, 1, ExpectedResult = "")]
         [TestCase("ABC", 2, 2, ExpectedResult = "BC")]
         [TestCase("ABC", 2, 0, ExpectedResult = "")]
-        [TestCase("ABC", 3, 5, ExpectedResult = "")]
+        [TestCase("ABC", 3, 5, ExpectedResult = "C")]
+        [TestCase("ABC", 4, 5, ExpectedResult = "")]
+        [TestCase("ABC", 3, 0, ExpectedResult = "")]
+        [TestCase("ABC", 3, int.MaxValue, ExpectedResult = "C")]
+        [TestCase("A", 1, 1, ExpectedResult = "A")]
         [TestCase(@"abcdef", 3, 2, ExpectedResult = "cd")]
         [TestCase(@"abcdef", 4, 5, ExpectedResult = "def")]
         public string Mid_returns_substring(string text, double start, double length)
